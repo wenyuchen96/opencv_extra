@@ -3223,3 +3223,68 @@ np.save(output_files, np.ascontiguousarray(output.data))
 def tf_resize_nearest(x):
     return tf.compat.v1.image.resize_nearest_neighbor(x, size=(5, 6), align_corners=False, half_pixel_centers=True)
 save_data_and_tf_function(tf_resize_nearest, "tf_half_pixel_for_nn", np.random.rand(1, 2, 3, 2))
+
+def generate_identity_1d_input():
+    # Graph input declared with a 1D shape [5]; a single Identity node.
+    node = onnx.helper.make_node(
+        'Identity',
+        inputs=['inp'],
+        outputs=['out'],
+    )
+
+    inp = onnx.helper.make_tensor_value_info('inp', onnx.TensorProto.FLOAT, [5])
+    out = onnx.helper.make_tensor_value_info('out', onnx.TensorProto.FLOAT, [5])
+
+    graph = onnx.helper.make_graph(
+        [node],
+        'identity_1d_input',
+        [inp],
+        [out],
+    )
+
+    model = onnx.helper.make_model(graph, producer_name='onnx',
+                                   opset_imports=[onnx.helper.make_opsetid('', 13)])
+    model.ir_version = 8
+    onnx.checker.check_model(model)
+
+    models_files = os.path.join("models", "identity_1d_input.onnx")
+    onnx.save(model, models_files)
+
+generate_identity_1d_input()
+
+
+def generate_identity_1d_passthrough():
+    # The Identity output "mid" is both a graph output and an input of the
+    # Add node, so it is materialized in its own blob instead of aliasing
+    # the fed input blob.
+    identity = onnx.helper.make_node(
+        'Identity',
+        inputs=['inp'],
+        outputs=['mid'],
+    )
+    add = onnx.helper.make_node(
+        'Add',
+        inputs=['mid', 'mid'],
+        outputs=['out'],
+    )
+
+    inp = onnx.helper.make_tensor_value_info('inp', onnx.TensorProto.FLOAT, [5])
+    mid = onnx.helper.make_tensor_value_info('mid', onnx.TensorProto.FLOAT, [5])
+    out = onnx.helper.make_tensor_value_info('out', onnx.TensorProto.FLOAT, [5])
+
+    graph = onnx.helper.make_graph(
+        [identity, add],
+        'identity_1d_passthrough',
+        [inp],
+        [mid, out],
+    )
+
+    model = onnx.helper.make_model(graph, producer_name='onnx',
+                                   opset_imports=[onnx.helper.make_opsetid('', 13)])
+    model.ir_version = 8
+    onnx.checker.check_model(model)
+
+    models_files = os.path.join("models", "identity_1d_passthrough.onnx")
+    onnx.save(model, models_files)
+
+generate_identity_1d_passthrough()
